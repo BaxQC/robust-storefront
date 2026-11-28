@@ -5,7 +5,7 @@
       <button class="menu-trigger" @click="menuOpen = !menuOpen" aria-label="Toggle menu">{{ menuOpen ? 'CLOSE' : 'MENU' }}</button>
       <a class="wordmark" href="#top">ROBUSTE<span>®</span></a>
       <nav class="desktop-nav"><a href="#shop">SHOP ALL</a><a href="#story">OUR APPROACH</a><a href="#journal">JOURNAL</a></nav>
-      <button class="bag" @click="cartOpen = true">BAG ({{ cart.length }})</button>
+      <button ref="bagButton" class="bag" @click="openBag">BAG ({{ cart.length }})</button>
       <nav v-if="menuOpen" class="mobile-menu"><a href="#shop" @click="menuOpen=false">SHOP ALL</a><a href="#story" @click="menuOpen=false">OUR APPROACH</a><a href="#journal" @click="menuOpen=false">JOURNAL</a></nav>
     </header>
     <p v-if="orderMessage" class="order-message" role="status">{{ orderMessage }}</p>
@@ -13,26 +13,54 @@
       <section class="hero">
         <img src="/campaign/robuste-court-campaign.png" alt="Robuste matching graphic hoodie and track pant campaign" fetchpriority="high">
         <div class="hero-shade"></div>
+        <TerrainField />
         <div class="hero-copy"><p>ROBUSTE / UNIFORM 01</p><h1>BUILT FOR<br>THE EVERYDAY.</h1><a class="light-cta" href="#shop">DISCOVER THE COLLECTION <span>↗</span></a></div>
-        <div class="hero-index">01 — 04 <span>TORONTO, CANADA</span></div>
+        <div class="hero-index"><a href="#story">EXPLORE THE ARTWORK <span aria-hidden="true">↓</span></a><span>TORONTO, CANADA</span></div>
       </section>
       <section id="shop" class="collection">
-        <div class="section-top"><div><p class="eyebrow">THE ROBUSTE UNIFORM</p><h2>Considered essentials.<br>Made to be lived in.</h2></div><div class="controls"><button v-for="filter in filters" :key="filter" :class="{ selected: activeFilter === filter }" @click="activeFilter=filter">{{ filter }}</button></div></div>
+        <div class="section-top">
+          <div><p class="eyebrow">THE ROBUSTE UNIFORM</p><h2>Considered essentials.<br>Made to be lived in.</h2></div>
+          <div class="controls" aria-label="Filter collection">
+            <button v-for="filter in filters" :key="filter" :class="{ selected: activeFilter === filter }" :aria-pressed="activeFilter === filter" @click="activeFilter = filter">{{ filter }}</button>
+          </div>
+        </div>
         <div class="product-grid">
-          <article v-for="product in visibleProducts" :key="product.name" class="product">
-            <div class="product-image"><img :src="product.image" :alt="product.name + ' with original Robuste garment artwork'"><span class="product-tag">{{ product.tag }}</span><button class="quick-add" @click="addToBag(product)">ADD TO BAG <span>+</span></button></div>
+          <article v-for="product in visibleProducts" :key="product.sku" class="product">
+            <button class="product-image product-open" :aria-label="'View ' + product.name" @click="$refs.productDetail.open(product)">
+              <img :src="product.image" alt="" loading="lazy" width="1122" height="1402">
+              <span class="detail-icon" aria-hidden="true">↗</span>
+              <span class="detail-label">VIEW DETAILS <span aria-hidden="true">↗</span></span>
+            </button>
             <div class="product-meta"><div><h3>{{ product.name }}</h3><p>{{ product.color }}</p></div><span>{{ product.price }}</span></div>
           </article>
         </div>
-        <div class="center"><button class="outline-cta" @click="activeFilter='ALL'">EXPLORE THE COLLECTION <span>↗</span></button></div>
       </section>
-      <section id="story" class="manifesto"><div class="manifesto-image"><img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1400&q=85" alt="Robuste in the city"></div><div class="manifesto-copy"><p class="eyebrow">A BETTER DAILY UNIFORM</p><h2>MADE WITH INTENTION.<br>WORN WITHOUT<br>THINKING.</h2><p>Quiet forms. Dependable materials. The pieces you reach for, day after day. Robuste makes modern essentials for wherever the day takes you.</p><a class="text-link" href="#journal">GET TO KNOW ROBUSTE <span>↗</span></a></div></section>
+      <section id="story" class="manifesto artwork-section" aria-labelledby="artwork-heading">
+        <div class="artwork-media" :class="'artwork-media--' + featuredArtwork.sku">
+          <img :key="featuredArtwork.sku" :src="featuredArtwork.image" :alt="featuredArtwork.description" loading="lazy">
+        </div>
+        <div class="manifesto-copy">
+          <p class="eyebrow">DESIGN DETAILS</p>
+          <h2 id="artwork-heading">A CLOSER LOOK.</h2>
+          <div class="artwork-switch" aria-label="Select artwork">
+            <button v-for="feature in artworkFeatures" :key="feature.sku" :aria-pressed="activeArtwork === feature.sku" @click="activeArtwork = feature.sku">
+              {{ feature.label }}
+            </button>
+          </div>
+          <div class="artwork-summary" aria-live="polite">
+            <h3>{{ featuredArtwork.name }}</h3>
+            <p>{{ featuredArtwork.description }}</p>
+          </div>
+          <button class="text-link" @click="$refs.productDetail.open(featuredArtwork)">VIEW GARMENT <span aria-hidden="true">↗</span></button>
+        </div>
+      </section>
       <section id="journal" class="newsletter"><p class="eyebrow">NOTES FROM ROBUSTE</p><h2>GOOD THINGS,<br>OCCASIONALLY.</h2><p>New releases, ideas and a little more about what we make.</p><form @submit.prevent="subscribed=true"><input v-model="email" type="email" required placeholder="YOUR EMAIL ADDRESS" aria-label="Email address"><button>{{ subscribed ? 'YOU’RE ON THE LIST ✓' : 'SIGN ME UP ↗' }}</button></form></section>
     </main>
     <footer class="footer"><a class="wordmark" href="#top">ROBUSTE<span>®</span></a><p>DESIGNED FOR THE DAILY. © 2026 ROBUSTE STUDIO.</p><div><a href="mailto:hello@robuste.shop">CONTACT</a><a href="#top">INSTAGRAM ↗</a></div></footer>
-    <div v-if="cartOpen" class="cart-backdrop" @click.self="cartOpen = false">
-      <aside class="cart" aria-label="Shopping bag" @keydown.esc="cartOpen = false">
-        <button class="close" @click="cartOpen = false">CLOSE ×</button>
+    <ProductDetail ref="productDetail" :sizes="sizes" @add="addToBag" />
+    <div v-if="cartOpen" class="cart-backdrop" @click.self="closeBag">
+      <aside class="cart" aria-label="Shopping bag" @keydown.esc="closeBag">
+        <button ref="bagClose" class="close" @click="closeBag">CLOSE ×</button>
         <p class="eyebrow">YOUR BAG · {{ cart.length }} ITEMS</p>
         <h2>THE GOOD STUFF.</h2>
         <div v-if="cart.length" class="cart-items">
@@ -62,17 +90,27 @@
 </template>
 
 <script>
+import ProductDetail from './ProductDetail.vue';
+import TerrainField from './TerrainField.vue';
+
 const products = [
-  { sku:'northstar-tee', name:'NORTHSTAR GRAPHIC TEE', color:'WASHED BLACK · MOUNTAIN PRINT', price:'$78 CAD', amount:78, category:'TOPS', tag:'UNIFORM 01', image:'/products/robuste-mountain-tee.png' },
-  { sku:'field-study-hoodie', name:'FIELD STUDY HOODIE', color:'WASHED BLACK · BOTANICAL CREST', price:'$168 CAD', amount:168, category:'TOPS', tag:'UNIFORM 02', image:'/products/robuste-compass-hoodie.png' },
-  { sku:'eclipse-tee', name:'ECLIPSE STUDIO TEE', color:'CHARCOAL · ECLIPSE PRINT', price:'$88 CAD', amount:88, category:'TOPS', tag:'UNIFORM 03', image:'/products/robuste-eclipse-tee.png' },
-  { sku:'terrain-pant', name:'TERRAIN TRACK PANT', color:'WASHED BLACK · COMPASS EMBROIDERY', price:'$138 CAD', amount:138, category:'BOTTOMS', tag:'UNIFORM 04', image:'/products/robuste-terrain-pant.png' },
+  { sku:'northstar-tee', name:'NORTHSTAR GRAPHIC TEE', color:'WASHED BLACK · MOUNTAIN PRINT', price:'$78 CAD', amount:78, category:'TOPS', image:'/products/robuste-mountain-tee.png', description:'An etched mountain ridge beneath a thorned compass star. Lime contour lines cut through the distressed silver print.' },
+  { sku:'field-study-hoodie', name:'FIELD STUDY HOODIE', color:'WASHED BLACK · BOTANICAL CREST', price:'$168 CAD', amount:168, category:'TOPS', image:'/products/robuste-compass-hoodie.png', description:'Lime wildflowers wrap around a compass rose, with thin orbital lines running across the chest and pocket.' },
+  { sku:'eclipse-tee', name:'ECLIPSE STUDIO TEE', color:'CHARCOAL · ECLIPSE PRINT', price:'$88 CAD', amount:88, category:'TOPS', image:'/products/robuste-eclipse-tee.png', description:'A concrete tower stands against an eclipse in cracked silver ink, crossed by a single lime orbit.' },
+  { sku:'terrain-pant', name:'TERRAIN TRACK PANT', color:'WASHED BLACK · COMPASS EMBROIDERY', price:'$138 CAD', amount:138, category:'BOTTOMS', image:'/products/robuste-terrain-pant.png', description:'A lime compass sits on the thigh. Tonal contour stitching traces a path down both legs.' },
+];
+const artworkFeatures = [
+  { sku: 'northstar-tee', label: 'Mountain print' },
+  { sku: 'terrain-pant', label: 'Compass embroidery' },
 ];
 const cartStorageKey = 'robuste-bag';
 
 export default {
+  components: { ProductDetail, TerrainField },
   data: () => ({
     products,
+    artworkFeatures,
+    activeArtwork: artworkFeatures[0].sku,
     sizes: ['S', 'M', 'L', 'XL'],
     filters: ['ALL', 'TOPS', 'BOTTOMS'],
     activeFilter: 'ALL',
@@ -87,6 +125,9 @@ export default {
     orderMessage: '',
   }),
   computed: {
+    featuredArtwork() {
+      return this.products.find(product => product.sku === this.activeArtwork);
+    },
     visibleProducts() {
       return this.activeFilter === 'ALL' ? this.products : this.products.filter(p => p.category === this.activeFilter);
     },
@@ -123,13 +164,21 @@ export default {
     this.handleCheckoutReturn();
   },
   methods: {
-    addToBag(product) {
+    openBag() {
       this.cartOpen = true;
+      this.$nextTick(() => this.$refs.bagClose?.focus());
+    },
+    closeBag() {
+      this.cartOpen = false;
+      this.$refs.bagButton?.focus();
+    },
+    addToBag(product, size) {
+      this.openBag();
       if (this.cart.length >= 20) {
         this.checkoutError = 'Your bag can hold up to 20 items.';
         return;
       }
-      this.cart.push({ ...product, size: '' });
+      this.cart.push({ ...product, size });
       this.checkoutError = '';
     },
     async startCheckout() {
@@ -260,5 +309,154 @@ body,.store{background:#10110f;color:#eeeae3}
 }
 @media(max-width:560px){
   .hero>img{mask-image:none}
+}
+
+:root:has(.product-detail[open]) { overflow: hidden; scrollbar-gutter: stable; }
+#shop, #story, #journal { scroll-margin-top: 76px; }
+.hero-copy { z-index: 1; }
+.hero-copy h1 { text-wrap: balance; }
+.hero-index { align-items: center; gap: 12px; }
+.hero-index a {
+  padding: 10px 0;
+  color: #e5ebdd;
+  text-decoration: none;
+  border-bottom: 1px solid #899d62;
+}
+.hero-index a span { margin-left: 8px; color: #c4ff45; font-size: 13px; }
+.hero-index a:hover { color: #c4ff45; }
+.light-cta { position: relative; overflow: hidden; }
+.light-cta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg,transparent 30%,#fff9 50%,transparent 70%);
+  transform: translateX(-110%);
+  transition: transform .58s ease;
+  pointer-events: none;
+}
+.light-cta:hover::after, .light-cta:focus-visible::after { transform: translateX(110%); }
+.light-cta span { transition: transform .2s ease; }
+.light-cta:hover span, .light-cta:focus-visible span { transform: translate(3px,-3px); }
+.collection {
+  padding-top: clamp(58px, 8vw, 116px);
+  padding-bottom: clamp(54px, 7vw, 100px);
+  background: radial-gradient(ellipse at 12% 0%,#24281b 0%,#10110f 54%);
+}
+.section-top { align-items: flex-end; }
+.controls { display: flex; gap: 5px; }
+.controls button {
+  min-height: 36px;
+  border: 1px solid #414438;
+  padding: 8px 13px;
+  color: #b7bbac;
+  background: #161813;
+  transition: background .2s ease, color .2s ease;
+}
+.controls button:hover { color: #c4ff45; }
+.controls button.selected { color: #181b12; background: #c4ff45; border-color: #c4ff45; font-weight: 700; }
+.product-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid #363930;
+  outline: 0;
+  text-align: left;
+  transition: border-color .25s ease;
+}
+.product-open img { display: block; }
+.product-open:hover, .product-open:focus-visible { border-color: #c4ff45; }
+.product-open:focus-visible { outline: 2px solid #c4ff45; outline-offset: 3px; }
+.product-meta { gap: 6px; }
+.product-meta > span { white-space: nowrap; }
+.detail-icon {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border: 1px solid #ffffff36;
+  background: #131512bd;
+  color: #f0eee8;
+  font-size: 15px;
+  transition: background .25s ease, color .25s ease;
+}
+.product-open:hover .detail-icon, .product-open:focus-visible .detail-icon {
+  color: #171911;
+  background: #c4ff45;
+}
+.detail-label {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 12px;
+  background: #10120fe8;
+  color: #e8e8de;
+  font-size: 9px;
+  letter-spacing: .1em;
+  transform: translateY(100%);
+  transition: transform .25s ease;
+}
+.product-open:hover .detail-label, .product-open:focus-visible .detail-label { transform: translateY(0); }
+.artwork-section {
+  position: relative;
+  min-height: 485px;
+  background: #151713;
+  border-block: 1px solid #34382e;
+}
+.artwork-media { position: relative; min-height: 360px; overflow: hidden; background: #232622; }
+.artwork-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 46%;
+  animation: artwork-in .45s ease-out both;
+}
+.artwork-media--terrain-pant img { object-position: center 25%; }
+.artwork-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg,transparent 76%,#15171380);
+  pointer-events: none;
+}
+.artwork-section .manifesto-copy { padding: clamp(28px,6vw,96px); }
+.artwork-section h2 { margin: 12px 0 24px; }
+.artwork-switch { display: flex; flex-wrap: wrap; gap: 8px; }
+.artwork-switch button {
+  min-height: 40px;
+  border: 1px solid #555a4c;
+  padding: 8px 12px;
+  background: transparent;
+  color: #e2e3d8;
+  font-size: 11px;
+}
+.artwork-switch button[aria-pressed="true"] { border-color: #c4ff45; color: #c4ff45; }
+.artwork-summary { margin-top: 22px; }
+.artwork-summary h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; }
+.artwork-summary p { max-width: 36ch; margin: 0; color: #b8beb0; font-size: 14px; line-height: 1.65; }
+.artwork-section .text-link { border: 0; border-bottom: 1px solid currentColor; padding-inline: 0; background: none; }
+.artwork-section .text-link span { margin-left: 6px; }
+.cart { animation: bag-in .28s cubic-bezier(.2,.75,.25,1) both; }
+@keyframes artwork-in {
+  from { opacity: .2; transform: scale(1.04); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes bag-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@media (hover: none) {
+  .detail-label { transform: none; }
+}
+@media (max-width: 800px) {
+  #shop, #story, #journal { scroll-margin-top: 65px; }
+  .hero-index a { padding: 5px 0; }
+  .artwork-media { min-height: clamp(260px,65vw,460px); }
+  .artwork-media::after { background: linear-gradient(0deg,#15171380,transparent 24%); }
 }
 </style>
