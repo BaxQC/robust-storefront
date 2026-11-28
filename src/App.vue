@@ -19,7 +19,7 @@
         <div class="section-top"><div><p class="eyebrow">THE ROBUSTE UNIFORM</p><h2>Considered essentials.<br>Made to be lived in.</h2></div><div class="controls"><button v-for="filter in filters" :key="filter" :class="{ selected: activeFilter === filter }" @click="activeFilter=filter">{{ filter }}</button></div></div>
         <div class="product-grid">
           <article v-for="product in visibleProducts" :key="product.name" class="product">
-            <div class="product-image"><img :src="product.image" :alt="product.name"><span class="garment-mark" aria-hidden="true">ROBUSTE<span>®</span></span><span class="product-tag">{{ product.tag }}</span><button class="quick-add" @click="addToBag(product)">ADD TO BAG <span>+</span></button></div>
+            <div class="product-image"><img :src="product.image" :alt="product.name + ' with original Robuste garment artwork'"><span class="product-tag">{{ product.tag }}</span><button class="quick-add" @click="addToBag(product)">ADD TO BAG <span>+</span></button></div>
             <div class="product-meta"><div><h3>{{ product.name }}</h3><p>{{ product.color }}</p></div><span>{{ product.price }}</span></div>
           </article>
         </div>
@@ -35,10 +35,10 @@
 
 <script>
 const products = [
-  { name:'HEAVYWEIGHT HOODIE', color:'WASHED BLACK', price:'$148 CAD', amount:148, category:'TOPS', tag:'BESTSELLER', image:'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=1000&q=85' },
-  { name:'RELAXED COTTON TEE', color:'BONE', price:'$68 CAD', amount:68, category:'TOPS', tag:'NEW ARRIVAL', image:'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1000&q=85' },
-  { name:'EVERYDAY SWEATPANT', color:'HEATHER GREY', price:'$128 CAD', amount:128, category:'BOTTOMS', tag:'', image:'https://images.unsplash.com/photo-1552902865-b72c031ac5ea?auto=format&fit=crop&w=1000&q=85' },
-  { name:'CANVAS OVERSHIRT', color:'DARK OLIVE', price:'$188 CAD', amount:188, category:'LAYERS', tag:'LIMITED RUN', image:'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=1000&q=85' },
+  { name:'NORTHSTAR GRAPHIC TEE', color:'WASHED BLACK · MOUNTAIN PRINT', price:'$78 CAD', amount:78, category:'TOPS', tag:'UNIFORM 01', image:'/products/robuste-mountain-tee.png' },
+  { name:'FIELD STUDY HOODIE', color:'WASHED BLACK · BOTANICAL CREST', price:'$168 CAD', amount:168, category:'TOPS', tag:'UNIFORM 02', image:'/products/robuste-compass-hoodie.png' },
+  { name:'ECLIPSE STUDIO TEE', color:'CHARCOAL · ECLIPSE PRINT', price:'$88 CAD', amount:88, category:'TOPS', tag:'UNIFORM 03', image:'/products/robuste-eclipse-tee.png' },
+  { name:'TERRAIN TRACK PANT', color:'WASHED BLACK · COMPASS EMBROIDERY', price:'$138 CAD', amount:138, category:'BOTTOMS', tag:'UNIFORM 04', image:'/products/robuste-terrain-pant.png' },
 ];
 export default { data: () => ({ products, filters:['ALL','TOPS','BOTTOMS','LAYERS'], activeFilter:'ALL', cart:[], cartOpen:false, menuOpen:false, email:'', subscribed:false, checkoutMessage:false }), computed:{ visibleProducts(){ return this.activeFilter==='ALL' ? this.products : this.products.filter(p=>p.category===this.activeFilter) } }, methods:{ addToBag(product){ this.cart.push(product); this.cartOpen=true; this.checkoutMessage=false } } }
 </script>
@@ -65,11 +65,8 @@ body,.store{background:#10110f;color:#eeeae3}
 .eyebrow{color:#a5a69d}
 .controls button{color:#777970}.controls button.selected{color:#c4ff45;border-color:#c4ff45}
 .product-image{background:#232420;outline:1px solid #30312b;outline-offset:-1px}
-.product-image img{filter:brightness(.82) saturate(.78);transition:transform .7s cubic-bezier(.2,.8,.2,1),filter .5s}
-.product:hover .product-image img{transform:scale(1.07);filter:brightness(.97) saturate(.9)}
-.garment-mark{position:absolute;z-index:1;top:43%;left:50%;transform:translate(-50%,-50%) rotate(-3deg);color:#f2eee5;text-shadow:0 1px 6px #000;font:700 clamp(8px,1.05vw,12px) Manrope,sans-serif;letter-spacing:.2em;opacity:.91;pointer-events:none;white-space:nowrap;mix-blend-mode:screen}
-.garment-mark span{font-size:6px;vertical-align:top;letter-spacing:0;margin-left:2px}
-.product:nth-child(even) .garment-mark{top:39%;transform:translate(-50%,-50%) rotate(2deg)}
+.product-image img{filter:brightness(.94) saturate(.86);transition:transform .7s cubic-bezier(.2,.8,.2,1),filter .5s}
+.product:hover .product-image img{transform:scale(1.035);filter:brightness(1) saturate(.96)}
 .product-tag{background:#c4ff45;color:#171911}
 .quick-add{background:#c4ff45;color:#171911;font-weight:700}
 .outline-cta{color:#eeeae3;border-color:#55574e;transition:all .25s}
