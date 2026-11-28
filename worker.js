@@ -1,5 +1,5 @@
 const catalog = {
-  "northstar-tee": { name: "Northstar Graphic Tee", amount: 7800, image: "/products/robuste-mountain-tee.png" },
+  "northstar-tee": { name: "Northstar Graphic Tee", amount: 7800, image: "/products/robuste-northstar-tee.webp" },
   "field-study-hoodie": { name: "Field Study Hoodie", amount: 16800, image: "/products/robuste-compass-hoodie.png" },
   "eclipse-tee": { name: "Eclipse Studio Tee", amount: 8800, image: "/products/robuste-eclipse-tee.png" },
   "terrain-pant": { name: "Terrain Track Pant", amount: 13800, image: "/products/robuste-terrain-pant.png" },
