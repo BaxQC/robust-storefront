@@ -10,7 +10,7 @@
     </header>
     <main id="top">
       <section class="hero">
-        <img src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=2400&q=88" alt="Robuste modern essentials campaign" fetchpriority="high">
+        <img src="/campaign/robuste-court-campaign.png" alt="Robuste matching graphic hoodie and track pant campaign" fetchpriority="high">
         <div class="hero-shade"></div>
         <div class="hero-copy"><p>ROBUSTE / UNIFORM 01</p><h1>BUILT FOR<br>THE EVERYDAY.</h1><a class="light-cta" href="#shop">DISCOVER THE COLLECTION <span>↗</span></a></div>
         <div class="hero-index">01 — 04 <span>TORONTO, CANADA</span></div>
@@ -29,18 +29,18 @@
       <section id="journal" class="newsletter"><p class="eyebrow">NOTES FROM ROBUSTE</p><h2>GOOD THINGS,<br>OCCASIONALLY.</h2><p>New releases, ideas and a little more about what we make.</p><form @submit.prevent="subscribed=true"><input v-model="email" type="email" required placeholder="YOUR EMAIL ADDRESS" aria-label="Email address"><button>{{ subscribed ? 'YOU’RE ON THE LIST ✓' : 'SIGN ME UP ↗' }}</button></form></section>
     </main>
     <footer class="footer"><a class="wordmark" href="#top">ROBUSTE<span>®</span></a><p>DESIGNED FOR THE DAILY. © 2026 ROBUSTE STUDIO.</p><div><a href="mailto:hello@robuste.shop">CONTACT</a><a href="#top">INSTAGRAM ↗</a></div></footer>
-    <div v-if="cartOpen" class="cart-backdrop" @click.self="cartOpen=false"><aside class="cart"><button class="close" @click="cartOpen=false">CLOSE ×</button><p class="eyebrow">YOUR BAG · {{ cart.length }} ITEMS</p><h2>THE GOOD STUFF.</h2><div v-if="cart.length" class="cart-items"><p v-for="(item,i) in cart" :key="i">{{ item.name }} <span>{{ item.price }} <button @click="cart.splice(i,1)">REMOVE</button></span></p><div class="cart-total">SUBTOTAL <span>${{ cart.reduce((sum,p)=>sum+p.amount,0).toFixed(2) }} CAD</span></div><button class="checkout" @click="checkoutMessage=true">CONTINUE TO CHECKOUT ↗</button><p v-if="checkoutMessage" class="checkout-note">Checkout is being set up. Get in touch at hello@robuste.shop to place an order.</p></div><p v-else class="empty">Your bag is waiting to be filled.</p></aside></div>
+    <div v-if="cartOpen" class="cart-backdrop" @click.self="cartOpen=false"><aside class="cart"><button class="close" @click="cartOpen=false">CLOSE ×</button><p class="eyebrow">YOUR BAG · {{ cart.length }} ITEMS</p><h2>THE GOOD STUFF.</h2><div v-if="cart.length" class="cart-items"><p v-for="(item,i) in cart" :key="i">{{ item.name }} <span>{{ item.price }} <button @click="cart.splice(i,1)">REMOVE</button></span></p><div class="cart-total">SUBTOTAL <span>${{ cart.reduce((sum,p)=>sum+p.amount,0).toFixed(2) }} CAD</span></div><button class="checkout" :disabled="checkoutLoading" @click="startCheckout">{{ checkoutLoading ? 'SECURING YOUR CHECKOUT…' : 'CONTINUE TO SECURE CHECKOUT ↗' }}</button><p v-if="checkoutError" class="checkout-note">{{ checkoutError }}</p></div><p v-else class="empty">Your bag is waiting to be filled.</p></aside></div>
   </div>
 </template>
 
 <script>
 const products = [
-  { name:'NORTHSTAR GRAPHIC TEE', color:'WASHED BLACK · MOUNTAIN PRINT', price:'$78 CAD', amount:78, category:'TOPS', tag:'UNIFORM 01', image:'/products/robuste-mountain-tee.png' },
-  { name:'FIELD STUDY HOODIE', color:'WASHED BLACK · BOTANICAL CREST', price:'$168 CAD', amount:168, category:'TOPS', tag:'UNIFORM 02', image:'/products/robuste-compass-hoodie.png' },
-  { name:'ECLIPSE STUDIO TEE', color:'CHARCOAL · ECLIPSE PRINT', price:'$88 CAD', amount:88, category:'TOPS', tag:'UNIFORM 03', image:'/products/robuste-eclipse-tee.png' },
-  { name:'TERRAIN TRACK PANT', color:'WASHED BLACK · COMPASS EMBROIDERY', price:'$138 CAD', amount:138, category:'BOTTOMS', tag:'UNIFORM 04', image:'/products/robuste-terrain-pant.png' },
+  { sku:'northstar-tee', name:'NORTHSTAR GRAPHIC TEE', color:'WASHED BLACK · MOUNTAIN PRINT', price:'$78 CAD', amount:78, category:'TOPS', tag:'UNIFORM 01', image:'/products/robuste-mountain-tee.png' },
+  { sku:'field-study-hoodie', name:'FIELD STUDY HOODIE', color:'WASHED BLACK · BOTANICAL CREST', price:'$168 CAD', amount:168, category:'TOPS', tag:'UNIFORM 02', image:'/products/robuste-compass-hoodie.png' },
+  { sku:'eclipse-tee', name:'ECLIPSE STUDIO TEE', color:'CHARCOAL · ECLIPSE PRINT', price:'$88 CAD', amount:88, category:'TOPS', tag:'UNIFORM 03', image:'/products/robuste-eclipse-tee.png' },
+  { sku:'terrain-pant', name:'TERRAIN TRACK PANT', color:'WASHED BLACK · COMPASS EMBROIDERY', price:'$138 CAD', amount:138, category:'BOTTOMS', tag:'UNIFORM 04', image:'/products/robuste-terrain-pant.png' },
 ];
-export default { data: () => ({ products, filters:['ALL','TOPS','BOTTOMS','LAYERS'], activeFilter:'ALL', cart:[], cartOpen:false, menuOpen:false, email:'', subscribed:false, checkoutMessage:false }), computed:{ visibleProducts(){ return this.activeFilter==='ALL' ? this.products : this.products.filter(p=>p.category===this.activeFilter) } }, methods:{ addToBag(product){ this.cart.push(product); this.cartOpen=true; this.checkoutMessage=false } } }
+export default { data: () => ({ products, filters:['ALL','TOPS','BOTTOMS','LAYERS'], activeFilter:'ALL', cart:[], cartOpen:false, menuOpen:false, email:'', subscribed:false, checkoutLoading:false, checkoutError:'' }), computed:{ visibleProducts(){ return this.activeFilter==='ALL' ? this.products : this.products.filter(p=>p.category===this.activeFilter) } }, methods:{ addToBag(product){ this.cart.push(product); this.cartOpen=true; this.checkoutError='' }, async startCheckout(){ if(this.checkoutLoading || !this.cart.length)return; this.checkoutLoading=true; this.checkoutError=''; try { const response=await fetch('/api/checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items:this.cart.map(({sku})=>({sku,quantity:1}))})}); const data=await response.json(); if(!response.ok)throw new Error(data.error||'Checkout could not start. Please try again.'); window.location.assign(data.url) } catch(error){this.checkoutError=error.message||'Checkout could not start. Please try again.';this.checkoutLoading=false} } } }
 </script>
 
 <style>
