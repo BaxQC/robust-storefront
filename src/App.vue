@@ -226,19 +226,39 @@ body,.store{background:#10110f;color:#eeeae3}
 .mobile-menu{background:#171815}.mobile-menu a{color:#eeeae3}
 .product,.manifesto-image,.newsletter,.section-top{animation:soft-arrive .8s both}
 .product:nth-child(2){animation-delay:.1s}.product:nth-child(3){animation-delay:.2s}.product:nth-child(4){animation-delay:.3s}
-@keyframes campaign-drift{from{transform:scale(1.01) translateX(0)}to{transform:scale(1.09) translateX(-1.4%)}}
+@keyframes campaign-drift{from{transform:scale(1)}to{transform:scale(1.035)}}
 @keyframes rise-in{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
 @keyframes soft-arrive{from{opacity:.72;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
-.hero{overflow:hidden;background:#121518}
-.hero>img{left:auto;width:62%;object-position:center 24%;filter:brightness(.94)}
-.hero-shade{background:linear-gradient(90deg,#121518 30%,transparent 72%),linear-gradient(0deg,#10110f99,transparent 32%)}
+.hero{
+  --campaign-height:clamp(540px,52vw,690px);
+  height:var(--campaign-height);
+  overflow:hidden;
+  background:radial-gradient(ellipse at 76% 25%,#24313e,#121518 62%);
+}
+.hero>img{
+  left:auto;
+  right:clamp(0px,(100% - 1200px) / 5,160px);
+  width:min(68%,var(--campaign-height) * 1.05);
+  object-position:center top;
+  transform-origin:center top;
+  filter:brightness(.94);
+  mask-image:linear-gradient(90deg,transparent,#000 19%,#000 81%,transparent);
+}
+.hero-shade{
+  background:linear-gradient(0deg,#10110fb3,transparent 24%),linear-gradient(90deg,#121518 12%,transparent 56%);
+  pointer-events:none;
+}
 .cart-items select{padding:5px;background:#232420;color:#eeeae3;border:1px solid #53554e}
 .checkout:disabled{opacity:.55;cursor:default}
 .order-message{margin:0;padding:12px 5.5%;background:#232820;color:#eeeae3;font-size:13px}
 @media(max-width:800px){
-  .hero>img{width:100%;object-position:center 24%}
-  .hero-shade{background:linear-gradient(0deg,#121518f5,transparent 85%)}
+  .hero{height:clamp(580px,85svh,720px)}
+  .hero>img{inset-inline:0;width:min(100%,560px);margin-inline:auto}
+  .hero-shade{background:linear-gradient(0deg,#121518 4%,#121518cc 16%,transparent 55%)}
   .hero-copy{top:auto;bottom:65px}
+}
+@media(max-width:560px){
+  .hero>img{mask-image:none}
 }
 </style>
