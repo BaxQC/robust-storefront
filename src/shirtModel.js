@@ -1,57 +1,110 @@
 import * as THREE from 'three';
 
 const hem = -1.36;
-const top = 1.21;
-const columns = 80;
-const bodyRadius = 0.91;
-const frontAngle = Math.PI / 2;
+const top = 1.23;
+const fabricWidth = 3.58;
 
-function signedPower(value, exponent) {
-  return Math.sign(value) * Math.pow(Math.abs(value), exponent);
+function cutPattern() {
+  const half = [];
+
+  function curve(start, controlA, controlB, end, kind, steps) {
+    const path = new THREE.CubicBezierCurve(...[start, controlA, controlB, end].map(point => new THREE.Vector2(...point)));
+    const points = path.getPoints(steps);
+    for (let i = 0; i < steps; i++) half.push({ start: points[i], end: points[i + 1], kind });
+  }
+
+  curve([0, hem], [.46, hem], [.77, -1.35], [.9, -1.32], 'hem', 5);
+  curve([.9, -1.32], [.93, -.91], [.88, -.19], [.92, .19], 'seam', 7);
+  curve([.92, .19], [.938, .35], [1.17, .17], [1.46, .045], 'seam', 6);
+  curve([1.46, .045], [1.53, .10], [1.69, .38], [1.71, .47], 'cuff', 6);
+  curve([1.71, .47], [1.52, .63], [1.28, .91], [1.02, 1.04], 'seam', 7);
+  curve([1.02, 1.04], [.79, 1.17], [.52, 1.20], [.33, 1.21], 'seam', 5);
+  curve([.33, 1.21], [.29, 1.126], [.19, .995], [0, .99], 'neck', 7);
+
+  const mirror = point => new THREE.Vector2(-point.x, point.y);
+  return [...half, ...[...half].reverse().map(edge => ({
+    start: mirror(edge.end),
+    end: mirror(edge.start),
+    kind: edge.kind,
+  }))];
 }
 
-function bodyPoint(angle, height) {
-  const sine = Math.sin(angle);
-  const cosine = Math.cos(angle);
-  const shoulder = 0.93 + Math.abs(sine) * 0.28;
-  const width = bodyRadius + 0.09 * height - 0.035 * Math.sin(height * Math.PI);
-  const folds = Math.sin(angle * 9 + height * 7) * 0.024 + Math.cos(angle * 16 - height * 8) * 0.012;
-  const depth = (0.235 + Math.sin(height * Math.PI) * 0.085 + folds);
-  return new THREE.Vector3(
-    signedPower(sine, 0.75) * width,
-    THREE.MathUtils.lerp(hem, shoulder, height) + Math.sin(angle * 7) * 0.034 * (1 - height),
-    signedPower(cosine, 0.64) * depth,
-  );
+function edgeDistance(x, y, edge) {
+  const dx = edge.end.x - edge.start.x;
+  const dy = edge.end.y - edge.start.y;
+  const offsetX = x - edge.start.x;
+  const offsetY = y - edge.start.y;
+  const progress = THREE.MathUtils.clamp((offsetX * dx + offsetY * dy) / (dx * dx + dy * dy), 0, 1);
+  return (offsetX - dx * progress) ** 2 + (offsetY - dy * progress) ** 2;
 }
 
-function neckPoint(angle, radius = 1) {
-  const front = Math.cos(angle);
-  return new THREE.Vector3(
-    Math.sin(angle) * 0.315 * radius,
-    1.16 - (front > 0 ? 0.25 : 0.04) * Math.abs(front),
-    front * 0.215 * radius,
-  );
-}
-
-function makeBody() {
-  const rows = 28;
+function makeGarment() {
+  const pattern = cutPattern();
+  const outline = pattern.map(edge => edge.start);
+  const triangles = THREE.ShapeUtils.triangulateShape(outline, []);
+  const divisions = 8;
   const front = [];
   const back = [];
   const positions = [];
   const uvs = [];
+  const colors = [];
+  const vertices = new Map();
 
-  for (let row = 0; row <= rows + 1; row++) {
-    for (let column = 0; column <= columns; column++) {
-      const angle = column / columns * Math.PI * 2 - frontAngle;
-      const point = row > rows ? neckPoint(angle) : bodyPoint(angle, row / rows);
-      positions.push(point.x, point.y, point.z);
-      uvs.push(0.5 + point.x / 2.05, (point.y - hem) / (top - hem));
+  function vertex(x, y, facing) {
+    const key = `${Math.round(x * 1e6)}:${Math.round(y * 1e6)}`;
+    const existing = vertices.get(key);
+    if (existing?.[facing] !== undefined) return existing[facing];
 
-      if (row <= rows && column < columns) {
-        const index = row * (columns + 1) + column;
-        const next = index + columns + 1;
-        const side = column < columns / 2 ? front : back;
-        side.push(index, index + 1, next, index + 1, next + 1, next);
+    const distance = { seam: Infinity, cuff: Infinity, hem: Infinity, neck: Infinity };
+    for (const edge of pattern) {
+      distance[edge.kind] = Math.min(distance[edge.kind], edgeDistance(x, y, edge));
+    }
+    const closed = distance.seam < 1e-12;
+    if (closed && existing) return existing[-facing];
+
+    // The front and back meet at the shoulder, underarm and side seams.
+    // At the cuffs, collar and hem they stay apart to form real openings.
+    const rounding = closed ? 0 : Math.sqrt(1 - Math.exp(-Math.sqrt(distance.seam) / 0.15));
+    const sleeve = THREE.MathUtils.smoothstep(Math.abs(x), .62, 1.52);
+    const folds = Math.sin(x * 16 + y * 3 + facing) * 0.018 + Math.sin(x * 8 - y * 8) * 0.017;
+    const depth = rounding * (0.236 - sleeve * 0.092 + folds);
+    const drift = Math.sin(x * 2 + y * 2.5) * 0.016;
+    const neckRise = facing < 0 && !closed
+      ? 0.155 * Math.exp(-distance.neck / 0.017) * Math.max(0, 1 - (x / .33) ** 2)
+      : 0;
+    const stitch = Math.abs(Math.sqrt(Math.min(distance.cuff, distance.hem, distance.neck)) - 0.038);
+    const tone = 1 - 0.17 * Math.exp(-((stitch / .021) ** 2));
+    const index = positions.length / 3;
+    positions.push(x, y + neckRise, drift + depth * facing);
+    uvs.push(0.5 + x / fabricWidth, (y - hem) / (top - hem));
+    colors.push(tone, tone, tone);
+    vertices.set(key, { ...existing, [facing]: index });
+    return index;
+  }
+
+  for (const facing of [1, -1]) {
+    const side = facing > 0 ? front : back;
+    for (const indices of triangles) {
+      const [a, b, c] = indices.map(index => outline[index]);
+      const winding = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+      const grid = [];
+      for (let i = 0; i <= divisions; i++) {
+        grid[i] = [];
+        for (let j = 0; j <= divisions - i; j++) {
+          const s = i / divisions;
+          const t = j / divisions;
+          grid[i][j] = vertex(a.x + (b.x - a.x) * s + (c.x - a.x) * t, a.y + (b.y - a.y) * s + (c.y - a.y) * t, facing);
+        }
+      }
+      function face(i, j, k) {
+        if (winding * facing > 0) side.push(i, j, k);
+        else side.push(i, k, j);
+      }
+      for (let i = 0; i < divisions; i++) {
+        for (let j = 0; j < divisions - i; j++) {
+          face(grid[i][j], grid[i + 1][j], grid[i][j + 1]);
+          if (j < divisions - i - 1) face(grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]);
+        }
       }
     }
   }
@@ -59,6 +112,7 @@ function makeBody() {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex([...front, ...back]);
   geometry.addGroup(0, front.length, 0);
   geometry.addGroup(front.length, back.length, 1);
@@ -68,7 +122,7 @@ function makeBody() {
 
 function makeFabric(image) {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
+  canvas.width = 896;
   canvas.height = 640;
   const context = canvas.getContext('2d', { willReadFrequently: true });
   const width = canvas.width;
@@ -111,7 +165,7 @@ function makeFabric(image) {
       ink.fillRect(0, 0, print.width, print.height);
     }
     context.globalCompositeOperation = 'lighten';
-    context.drawImage(print, 51, 132);
+    context.drawImage(print, (width - print.width) / 2, 132);
   } else {
     // Small compass mark at the nape.
     context.translate(width / 2, 127);
@@ -134,48 +188,9 @@ function makeFabric(image) {
   return texture;
 }
 
-function sleeve(tip, join, radius, base, edge) {
-  const direction = join.clone().sub(tip);
-  const group = new THREE.Group();
-  group.position.copy(tip).addScaledVector(direction, 0.5);
-  group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize());
-  const fabric = new THREE.CylinderGeometry(radius * 1.12, radius, direction.length(), 36, 9, true);
-  fabric.scale(0.9, 1, 1.15);
-  const cuff = new THREE.CylinderGeometry(radius * 1.022, radius * 0.996, 0.068, 36, 1, true);
-  cuff.scale(0.9, 1, 1.15);
-  const trim = new THREE.Mesh(cuff, edge);
-  trim.position.y = -direction.length() / 2 + 0.033;
-  group.add(new THREE.Mesh(fabric, base), trim);
-  return group;
-}
-
 export function makeShirt(image) {
-  const model = new THREE.Group();
-  const front = new THREE.MeshStandardMaterial({ map: makeFabric(image), roughness: 0.92, side: THREE.DoubleSide });
-  const back = new THREE.MeshStandardMaterial({ map: makeFabric(), roughness: 0.92, side: THREE.DoubleSide });
-  const fabric = new THREE.MeshStandardMaterial({ color: '#29292a', roughness: 0.94, side: THREE.DoubleSide });
-  const seam = new THREE.MeshStandardMaterial({ color: '#303132', roughness: 0.89, side: THREE.DoubleSide });
-  model.add(new THREE.Mesh(makeBody(), [front, back]));
-
-  for (const side of [-1, 1]) {
-    model.add(sleeve(
-      new THREE.Vector3(side * 1.49, 0.43, -0.025),
-      new THREE.Vector3(side * 0.77, 0.83, 0),
-      0.278, fabric, seam,
-    ));
-  }
-
-  const collar = new THREE.CatmullRomCurve3(
-    Array.from({ length: 48 }, (_, index) => neckPoint(index / 48 * Math.PI * 2)),
-    true,
-  );
-  const hemline = new THREE.CatmullRomCurve3(
-    Array.from({ length: 64 }, (_, index) => bodyPoint(index / 64 * Math.PI * 2, 0.02)),
-    true,
-  );
-  model.add(
-    new THREE.Mesh(new THREE.TubeGeometry(collar, 64, 0.036, 8, true), seam),
-    new THREE.Mesh(new THREE.TubeGeometry(hemline, 64, 0.014, 6, true), seam),
-  );
-  return model;
+  const fabric = { roughness: 0.92, side: THREE.DoubleSide, vertexColors: true };
+  const front = new THREE.MeshStandardMaterial({ ...fabric, map: makeFabric(image) });
+  const back = new THREE.MeshStandardMaterial({ ...fabric, map: makeFabric() });
+  return new THREE.Mesh(makeGarment(), [front, back]);
 }
