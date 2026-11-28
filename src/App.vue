@@ -8,6 +8,7 @@
       <button class="bag" @click="cartOpen = true">BAG ({{ cart.length }})</button>
       <nav v-if="menuOpen" class="mobile-menu"><a href="#shop" @click="menuOpen=false">SHOP ALL</a><a href="#story" @click="menuOpen=false">OUR APPROACH</a><a href="#journal" @click="menuOpen=false">JOURNAL</a></nav>
     </header>
+    <p v-if="orderMessage" class="order-message" role="status">{{ orderMessage }}</p>
     <main id="top">
       <section class="hero">
         <img src="/campaign/robuste-court-campaign.png" alt="Robuste matching graphic hoodie and track pant campaign" fetchpriority="high">
@@ -29,7 +30,34 @@
       <section id="journal" class="newsletter"><p class="eyebrow">NOTES FROM ROBUSTE</p><h2>GOOD THINGS,<br>OCCASIONALLY.</h2><p>New releases, ideas and a little more about what we make.</p><form @submit.prevent="subscribed=true"><input v-model="email" type="email" required placeholder="YOUR EMAIL ADDRESS" aria-label="Email address"><button>{{ subscribed ? 'YOU’RE ON THE LIST ✓' : 'SIGN ME UP ↗' }}</button></form></section>
     </main>
     <footer class="footer"><a class="wordmark" href="#top">ROBUSTE<span>®</span></a><p>DESIGNED FOR THE DAILY. © 2026 ROBUSTE STUDIO.</p><div><a href="mailto:hello@robuste.shop">CONTACT</a><a href="#top">INSTAGRAM ↗</a></div></footer>
-    <div v-if="cartOpen" class="cart-backdrop" @click.self="cartOpen=false"><aside class="cart"><button class="close" @click="cartOpen=false">CLOSE ×</button><p class="eyebrow">YOUR BAG · {{ cart.length }} ITEMS</p><h2>THE GOOD STUFF.</h2><div v-if="cart.length" class="cart-items"><p v-for="(item,i) in cart" :key="i">{{ item.name }} <span>{{ item.price }} <button @click="cart.splice(i,1)">REMOVE</button></span></p><div class="cart-total">SUBTOTAL <span>${{ cart.reduce((sum,p)=>sum+p.amount,0).toFixed(2) }} CAD</span></div><button class="checkout" :disabled="checkoutLoading" @click="startCheckout">{{ checkoutLoading ? 'SECURING YOUR CHECKOUT…' : 'CONTINUE TO SECURE CHECKOUT ↗' }}</button><p v-if="checkoutError" class="checkout-note">{{ checkoutError }}</p></div><p v-else class="empty">Your bag is waiting to be filled.</p></aside></div>
+    <div v-if="cartOpen" class="cart-backdrop" @click.self="cartOpen = false">
+      <aside class="cart" aria-label="Shopping bag" @keydown.esc="cartOpen = false">
+        <button class="close" @click="cartOpen = false">CLOSE ×</button>
+        <p class="eyebrow">YOUR BAG · {{ cart.length }} ITEMS</p>
+        <h2>THE GOOD STUFF.</h2>
+        <div v-if="cart.length" class="cart-items">
+          <p v-for="(item, i) in cart" :key="i">
+            <strong>{{ item.name }}</strong>
+            <span>
+              {{ item.price }}
+              <select v-model="item.size" :aria-label="'Size for ' + item.name" :disabled="checkoutLoading">
+                <option value="" disabled>Select size</option>
+                <option v-for="size in sizes" :key="size">{{ size }}</option>
+              </select>
+              <button :disabled="checkoutLoading" @click="cart.splice(i, 1)">REMOVE</button>
+            </span>
+          </p>
+          <div class="cart-total">SUBTOTAL <span>${{ subtotal.toFixed(2) }} CAD</span></div>
+          <p v-if="checkoutMode === 'test'" class="checkout-note">Stripe test mode. No real charges.</p>
+          <p v-else-if="checkoutMode === 'unavailable'" class="checkout-note">Checkout is currently unavailable.</p>
+          <button class="checkout" :disabled="checkoutLoading || checkoutMode === 'unavailable'" @click="startCheckout">
+            {{ checkoutLoading ? 'OPENING CHECKOUT…' : 'CONTINUE TO SECURE CHECKOUT ↗' }}
+          </button>
+          <p v-if="checkoutError" class="checkout-note" role="alert">{{ checkoutError }}</p>
+        </div>
+        <p v-else class="empty">Your bag is waiting to be filled.</p>
+      </aside>
+    </div>
   </div>
 </template>
 
@@ -40,7 +68,128 @@ const products = [
   { sku:'eclipse-tee', name:'ECLIPSE STUDIO TEE', color:'CHARCOAL · ECLIPSE PRINT', price:'$88 CAD', amount:88, category:'TOPS', tag:'UNIFORM 03', image:'/products/robuste-eclipse-tee.png' },
   { sku:'terrain-pant', name:'TERRAIN TRACK PANT', color:'WASHED BLACK · COMPASS EMBROIDERY', price:'$138 CAD', amount:138, category:'BOTTOMS', tag:'UNIFORM 04', image:'/products/robuste-terrain-pant.png' },
 ];
-export default { data: () => ({ products, filters:['ALL','TOPS','BOTTOMS','LAYERS'], activeFilter:'ALL', cart:[], cartOpen:false, menuOpen:false, email:'', subscribed:false, checkoutLoading:false, checkoutError:'' }), computed:{ visibleProducts(){ return this.activeFilter==='ALL' ? this.products : this.products.filter(p=>p.category===this.activeFilter) } }, methods:{ addToBag(product){ this.cart.push(product); this.cartOpen=true; this.checkoutError='' }, async startCheckout(){ if(this.checkoutLoading || !this.cart.length)return; this.checkoutLoading=true; this.checkoutError=''; try { const response=await fetch('/api/checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items:this.cart.map(({sku})=>({sku,quantity:1}))})}); const data=await response.json(); if(!response.ok)throw new Error(data.error||'Checkout could not start. Please try again.'); window.location.assign(data.url) } catch(error){this.checkoutError=error.message||'Checkout could not start. Please try again.';this.checkoutLoading=false} } } }
+const cartStorageKey = 'robuste-bag';
+
+export default {
+  data: () => ({
+    products,
+    sizes: ['S', 'M', 'L', 'XL'],
+    filters: ['ALL', 'TOPS', 'BOTTOMS'],
+    activeFilter: 'ALL',
+    cart: [],
+    cartOpen: false,
+    menuOpen: false,
+    email: '',
+    subscribed: false,
+    checkoutMode: '',
+    checkoutLoading: false,
+    checkoutError: '',
+    orderMessage: '',
+  }),
+  computed: {
+    visibleProducts() {
+      return this.activeFilter === 'ALL' ? this.products : this.products.filter(p => p.category === this.activeFilter);
+    },
+    subtotal() {
+      return this.cart.reduce((sum, item) => sum + item.amount, 0);
+    },
+  },
+  watch: {
+    cart: {
+      deep: true,
+      handler(cart) {
+        try {
+          sessionStorage.setItem(cartStorageKey, JSON.stringify(cart.map(({ sku, size }) => ({ sku, size }))));
+        } catch { /* Checkout still works when storage is unavailable. */ }
+      },
+    },
+  },
+  mounted() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(cartStorageKey) || '[]');
+      if (Array.isArray(saved)) {
+        this.cart = saved.slice(0, 20).flatMap(item => {
+          const product = products.find(entry => entry.sku === item?.sku);
+          return product ? [{ ...product, size: this.sizes.includes(item.size) ? item.size : '' }] : [];
+        });
+      }
+    } catch { /* An unavailable or invalid saved bag starts empty. */ }
+
+    fetch('/api/checkout')
+      .then(response => response.ok ? response.json() : null)
+      .then(config => { this.checkoutMode = config?.mode || ''; })
+      .catch(() => {});
+
+    this.handleCheckoutReturn();
+  },
+  methods: {
+    addToBag(product) {
+      this.cartOpen = true;
+      if (this.cart.length >= 20) {
+        this.checkoutError = 'Your bag can hold up to 20 items.';
+        return;
+      }
+      this.cart.push({ ...product, size: '' });
+      this.checkoutError = '';
+    },
+    async startCheckout() {
+      if (this.checkoutLoading || !this.cart.length) return;
+      if (this.cart.some(item => !item.size)) {
+        this.checkoutError = 'Choose a size for each item in your bag.';
+        return;
+      }
+      this.checkoutLoading = true;
+      this.checkoutError = '';
+      try {
+        const response = await fetch('/api/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: this.cart.map(({ sku, size }) => ({ sku, size })) }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.url) throw new Error(data.error || 'Checkout could not start. Please try again.');
+        window.location.assign(data.url);
+      } catch (error) {
+        this.checkoutError = error instanceof TypeError ? 'Checkout could not start. Please try again.' : error.message;
+        this.checkoutLoading = false;
+      }
+    },
+    async handleCheckoutReturn() {
+      const url = new URL(window.location.href);
+      const outcome = url.searchParams.get('checkout');
+      if (outcome !== 'cancelled' && outcome !== 'success') return;
+
+      const sessionId = url.searchParams.get('session_id');
+      url.searchParams.delete('checkout');
+      url.searchParams.delete('session_id');
+      window.history.replaceState(null, '', url);
+
+      if (outcome === 'cancelled') {
+        this.orderMessage = 'Checkout cancelled. Your bag is saved.';
+        this.cartOpen = this.cart.length > 0;
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/checkout/status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId }),
+        });
+        if (!response.ok) throw new Error();
+        const { status, mode } = await response.json();
+        if (status === 'paid') {
+          this.cart = [];
+          this.orderMessage = mode === 'test' ? 'Test payment confirmed.' : 'Payment confirmed. Thank you for your order.';
+        } else {
+          this.orderMessage = 'Stripe has not confirmed a payment for this checkout.';
+        }
+      } catch {
+        this.orderMessage = 'Payment status could not be confirmed. Check your email before trying again.';
+      }
+    },
+  },
+};
 </script>
 
 <style>
@@ -81,4 +230,15 @@ body,.store{background:#10110f;color:#eeeae3}
 @keyframes rise-in{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
 @keyframes soft-arrive{from{opacity:.72;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+.hero{overflow:hidden;background:#121518}
+.hero>img{left:auto;width:62%;object-position:center 24%;filter:brightness(.94)}
+.hero-shade{background:linear-gradient(90deg,#121518 30%,transparent 72%),linear-gradient(0deg,#10110f99,transparent 32%)}
+.cart-items select{padding:5px;background:#232420;color:#eeeae3;border:1px solid #53554e}
+.checkout:disabled{opacity:.55;cursor:default}
+.order-message{margin:0;padding:12px 5.5%;background:#232820;color:#eeeae3;font-size:13px}
+@media(max-width:800px){
+  .hero>img{width:100%;object-position:center 24%}
+  .hero-shade{background:linear-gradient(0deg,#121518f5,transparent 85%)}
+  .hero-copy{top:auto;bottom:65px}
+}
 </style>
