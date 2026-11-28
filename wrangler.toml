@@ -1,7 +1,12 @@
 name = "robuste-storefront"
 main = "worker.js"
 compatibility_date = "2026-11-27"
+account_id = "a5cec5c15ee134d11859077339459a0e"
 workers_dev = true
+routes = [
+  { pattern = "robuste.shop/*", zone_name = "robuste.shop" },
+  { pattern = "www.robuste.shop/*", zone_name = "robuste.shop" }
+]
 
 [assets]
 directory = "./dist"
